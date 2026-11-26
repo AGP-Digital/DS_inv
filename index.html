@@ -98,9 +98,9 @@ footer{text-align:center;color:#98a2b3;font-size:11px;padding:25px}
 <div class="card"><h2>Low Stock Alerts</h2><div id="lowStock"></div></div></div>
 </section>
 <section id="products" class="section">
-<div class="toolbar"><div><h1>Products & Inventory</h1><p class="sub">Manage items, prices and available quantity</p></div><div class="actions"><button id="lowStockToggle" class="secondary" onclick="toggleLowStock()">Show Low Stock Only</button><button onclick="openProduct()">+ Add Product</button></div></div>
+<div class="toolbar"><div><h1>Products & Inventory</h1><p class="sub">Manage items, prices and available quantity</p><p class="sub" id="publishAllStatus">Website publishing is available for pieces-based products.</p></div><div class="actions"><button id="lowStockToggle" class="secondary" onclick="toggleLowStock()">Show Low Stock Only</button><button class="secondary" id="publishAllBtn" onclick="publishAllInventory()">Publish All Inventory</button><button class="secondary" id="shareAllProductsBtn" onclick="shareAllInventoryProducts()">Share All Products</button><button onclick="openProduct()">+ Add Product</button></div></div>
 <div class="field"><input id="productSearch" placeholder="Search product name / SKU / category..." oninput="renderProducts()"></div>
-<div class="tablewrap"><table><thead><tr><th>#</th><th>Product</th><th>SKU</th><th>CP</th><th>SP</th><th>Profit / Unit</th><th>Profit % on CP</th><th>Margin % on SP</th><th>Stock</th><th>Action</th></tr></thead><tbody id="productRows"></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>#</th><th>Product</th><th>SKU</th><th>CP</th><th>SP</th><th>Profit / Unit</th><th>Profit % on CP</th><th>Margin % on SP</th><th>Stock</th><th>Website</th><th>Action</th></tr></thead><tbody id="productRows"></tbody></table></div>
 </section>
 <section id="inventoryDetails" class="section">
 <h1>Inventory Details</h1><p class="sub">Total stock quantity, purchase value and estimated sale value</p>
@@ -190,6 +190,7 @@ footer{text-align:center;color:#98a2b3;font-size:11px;padding:25px}
 <div class="field"><label>SKU (Auto / Manual)</label><div style="display:flex;gap:6px"><input id="pSku" placeholder="Category SKU auto, or enter manually" style="min-width:0;flex:1" oninput="this.dataset.manual='true'"><button type="button" class="secondary small" onclick="generateProductSku()">Auto</button></div></div>
 <div class="field"><label>Purchase Price (CP) Rs. *</label><input id="pCP" type="number" min="0" step=".01"></div><div class="field"><label>Sale Price (SP) Rs. *</label><input id="pSP" type="number" min="0" step=".01"></div>
 <div class="field"><label>Stock Unit</label><select id="pUnit"><option value="pcs">Quantity (Pieces)</option><option value="kg">Weight (Kilograms)</option></select></div><div class="field"><label id="pStockLabel">Opening Stock</label><input id="pStock" type="number" min="0" step="0.001" value="0"></div><div class="field"><label>Low Stock Alert (same unit)</label><input id="pLow" type="number" min="0" step="0.001" value="5"></div>
+<div class="field wide"><label>Website Description (Optional, auto-created if blank)</label><textarea id="pDescription" rows="3" placeholder="Short product description for your website"></textarea><small class="muted">Blank chhor dein. Free built-in templates product name/category se short description bana denge. Aap baad mein edit kar sakte hain.</small></div>
 <div class="field wide"><label>Product Image (Optional)</label>
 <div class="actions">
   <button type="button" class="secondary" onclick="document.getElementById('pImage').click()">Choose from Gallery</button>
@@ -259,14 +260,137 @@ function autoProductDetails(){let name=document.getElementById('pName').value,ca
 function generateProductSku(){autoProductSku(true)}
 function previewProductImage(event){let file=event.target.files&&event.target.files[0],box=document.getElementById('pImagePreview');if(!box)return;box.innerHTML='';if(!file)return;if(!file.type.startsWith('image/')){event.target.value='';return alert('Please select an image file.')}let img=document.createElement('img');img.alt='Product preview';img.style.cssText='max-width:110px;max-height:110px;border-radius:8px;object-fit:contain';img.src=URL.createObjectURL(file);box.appendChild(img)}
 function compressProductImage(file){return new Promise((resolve,reject)=>{if(!file){resolve('');return}let img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{let scale=Math.min(1,700/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);resolve(canvas.toDataURL('image/jpeg',0.68))};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Image could not be read'))};img.src=url})}
-function openProduct(p){p=p||{};document.getElementById('productModalTitle').textContent=p.id?'Edit Product':'Add Product';let stockLabel=document.querySelector('#pStock').previousElementSibling;if(stockLabel)stockLabel.textContent=p.id?'Current Stock':'Quantity / Stock';document.getElementById('editProductId').value=p.id||'';document.getElementById('pName').value=p.name||'';document.getElementById('pSku').value=p.sku||'';document.getElementById('pSku').dataset.manual=p.sku?'true':'false';document.getElementById('pCategory').value=p.category||'';document.getElementById('pCategory').dataset.manual=p.category?'true':'';document.getElementById('pStock').value=p.stock??0;document.getElementById('pUnit').value=p.unit||'pcs';document.getElementById('pCP').value=p.cp??'';document.getElementById('pSP').value=p.sp??'';document.getElementById('pLow').value=p.low??5;if(!p.id&&document.getElementById('pCategory').value)autoProductSku();document.getElementById('pImage').value='';document.getElementById('pCamera').value='';document.getElementById('pImagePreview').innerHTML=p.image?'<img alt="Product image" src="'+p.image+'" style="max-width:110px;max-height:110px;border-radius:8px;object-fit:contain">':'';document.getElementById('saveNextButton').style.display=p.id?'none':'';document.getElementById('productModal').classList.add('show')}
+function openProduct(p){p=p||{};document.getElementById('productModalTitle').textContent=p.id?'Edit Product':'Add Product';let stockLabel=document.querySelector('#pStock').previousElementSibling;if(stockLabel)stockLabel.textContent=p.id?'Current Stock':'Quantity / Stock';document.getElementById('editProductId').value=p.id||'';document.getElementById('pName').value=p.name||'';document.getElementById('pSku').value=p.sku||'';document.getElementById('pSku').dataset.manual=p.sku?'true':'false';document.getElementById('pCategory').value=p.category||'';document.getElementById('pCategory').dataset.manual=p.category?'true':'';document.getElementById('pStock').value=p.stock??0;document.getElementById('pUnit').value=p.unit||'pcs';document.getElementById('pCP').value=p.cp??'';document.getElementById('pSP').value=p.sp??'';document.getElementById('pLow').value=p.low??5;document.getElementById('pDescription').value=p.description||'';if(!p.id&&document.getElementById('pCategory').value)autoProductSku();document.getElementById('pImage').value='';document.getElementById('pCamera').value='';document.getElementById('pImagePreview').innerHTML=p.image?'<img alt="Product image" src="'+p.image+'" style="max-width:110px;max-height:110px;border-radius:8px;object-fit:contain">':'';document.getElementById('saveNextButton').style.display=p.id?'none':'';document.getElementById('productModal').classList.add('show')}
 function closeProduct(){document.getElementById('productModal').classList.remove('show')}
-async function saveProduct(addNext=false){let pid=document.getElementById('editProductId').value,name=document.getElementById('pName').value.trim(),category=document.getElementById('pCategory').value.trim()||suggestProductCategory(name)||'Other',sku=document.getElementById('pSku').value.trim()||nextProductSku(category),cp=Number(document.getElementById('pCP').value),sp=Number(document.getElementById('pSP').value),stock=Number(document.getElementById('pStock').value),low=Number(document.getElementById('pLow').value||0);if(document.getElementById('pUnit').value==='pcs'&&!Number.isInteger(stock))return alert('Pieces stock whole number mein enter karein.');if(!name||document.getElementById('pCP').value==='' ||document.getElementById('pSP').value===''||!Number.isFinite(cp)||!Number.isFinite(sp)||!Number.isFinite(stock)||!Number.isFinite(low)||cp<0||sp<0||stock<0||low<0)return alert('Please enter product name, CP, SP and valid stock.');let duplicate=db.products.find(p=>p.id!==pid&&String(p.sku||'').trim().toLowerCase()===sku.toLowerCase());if(duplicate)return alert('This SKU is already used by '+duplicate.name+'.');let old=db.products.find(p=>p.id===pid),file=document.getElementById('pImage').files[0]||document.getElementById('pCamera').files[0],image=old?.image||'';try{if(file)image=await compressProductImage(file)}catch(e){return alert(e.message)}let unit=document.getElementById('pUnit').value||'pcs';let record={name,sku,category,cp,sp,stock,low,image,unit};if(old){Object.assign(old,record);cart.forEach(x=>{if(x.productId===pid){x.name=name;x.sku=sku;x.category=category;x.cp=cp;x.price=sp;x.unit=unit}})}else db.products.push({id:id(),...record});saveDB();if(addNext&&!pid){openProduct();document.getElementById('pName').focus()}else closeProduct()}
+async function saveProduct(addNext=false){let pid=document.getElementById('editProductId').value,name=document.getElementById('pName').value.trim(),category=document.getElementById('pCategory').value.trim()||suggestProductCategory(name)||'Other',sku=document.getElementById('pSku').value.trim()||nextProductSku(category),cp=Number(document.getElementById('pCP').value),sp=Number(document.getElementById('pSP').value),stock=Number(document.getElementById('pStock').value),low=Number(document.getElementById('pLow').value||0);if(document.getElementById('pUnit').value==='pcs'&&!Number.isInteger(stock))return alert('Pieces stock whole number mein enter karein.');if(!name||document.getElementById('pCP').value==='' ||document.getElementById('pSP').value===''||!Number.isFinite(cp)||!Number.isFinite(sp)||!Number.isFinite(stock)||!Number.isFinite(low)||cp<0||sp<0||stock<0||low<0)return alert('Please enter product name, CP, SP and valid stock.');let duplicate=db.products.find(p=>p.id!==pid&&String(p.sku||'').trim().toLowerCase()===sku.toLowerCase());if(duplicate)return alert('This SKU is already used by '+duplicate.name+'.');let old=db.products.find(p=>p.id===pid),file=document.getElementById('pImage').files[0]||document.getElementById('pCamera').files[0],image=old?.image||'';try{if(file)image=await compressProductImage(file)}catch(e){return alert(e.message)}let unit=document.getElementById('pUnit').value||'pcs';let description=document.getElementById('pDescription').value.trim();let record={name,sku,category,cp,sp,stock,low,image,unit,description};if(old){Object.assign(old,record);cart.forEach(x=>{if(x.productId===pid){x.name=name;x.sku=sku;x.category=category;x.cp=cp;x.price=sp;x.unit=unit}})}else db.products.push({id:id(),...record});saveDB();if(addNext&&!pid){openProduct();document.getElementById('pName').focus()}else closeProduct()}
+
+async function publishProduct(pid){
+  if(!cloudClient||!currentUser)return alert('Pehle Inventory Software mein Supabase account se sign in karein.');
+  const p=db.products.find(x=>String(x.id)===String(pid));
+  if(!p)return alert('Product not found.');
+  if((p.unit||'pcs')!=='pcs')return alert('Website orders abhi pieces-based hain. Kg product publish nahi ho sakta.');
+  if(!Number.isInteger(Number(p.stock))||Number(p.stock)<0)return alert('Website ke liye stock whole number hona chahiye.');
+  const {data:sessionData,error:sessionError}=await cloudClient.auth.getSession();
+  const accessToken=sessionData?.session?.access_token;
+  if(sessionError||!accessToken)return alert('Inventory cloud session expire ho gaya. Dobara sign in karein.');
+  const btns=[...document.querySelectorAll('button[onclick="publishProduct(\''+pid+'\')"]')];
+  btns.forEach(b=>{b.disabled=true;b.textContent='Publishing...'});
+  try{
+    const response=await fetch('https://discountstore388.vercel.app/api/inventory-publish',{
+      method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+accessToken},
+      body:JSON.stringify({productId:String(p.id),description:p.description||''})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.ok)throw new Error(result.error||('HTTP '+response.status));
+    p.websiteProductId=result.websiteProductId||p.websiteProductId||true;
+    saveDB();renderProducts();
+    alert('Product website par publish/update ho gaya. CP private rahega. Ab website par product check karein.');
+  }catch(err){console.error(err);alert('Publish nahi hua: '+(err?.message||err));}
+  finally{btns.forEach(b=>{b.disabled=false;b.textContent=p.websiteProductId?'Update Website':'Publish to Website'});}
+}
+
+function makeFreeProductDescription(p){
+  const name=String(p.name||'Product').trim(),cat=String(p.category||'home essentials').trim().toLowerCase();
+  const n=name.toLowerCase();let use='for everyday use';
+  if(/hanger/.test(n))use='for neatly hanging and organizing clothes';
+  else if(/mug|cup|glass|tumbler/.test(n))use='for serving your favourite drinks';
+  else if(/basket|container|organizer|storage/.test(n))use='for keeping household items organized';
+  else if(/plate|bowl|tray|set/.test(n))use='for serving and everyday dining';
+  else if(/hotpot|casserole/.test(n))use='for serving food at home and gatherings';
+  else if(/bottle|jug/.test(n))use='for convenient everyday use at home';
+  else if(/toy/.test(n))use='for fun and playtime';
+  return `${name} is a practical ${cat} item ${use}. A useful addition to your home essentials collection. Order online from Discount Store.`;
+}
+async function publishAllInventory(){
+  if(!cloudClient||!currentUser)return alert('Pehle Inventory Software mein Supabase account se sign in karein.');
+  const list=db.products.filter(p=>(p.unit||'pcs')==='pcs'&&Number.isInteger(Number(p.stock))&&Number(p.stock)>=0);
+  const skipped=db.products.length-list.length;
+  if(!list.length)return alert('Publish karne ke liye pieces-based eligible products nahi hain.');
+  if(!confirm(`${list.length} eligible products website par publish/update honge. Existing products update honge. ${skipped?skipped+' kg/invalid products skip honge. ':''}Continue?`))return;
+  const btn=document.getElementById('publishAllBtn'),status=document.getElementById('publishAllStatus');btn.disabled=true;let ok=0,fail=[];
+  try{
+    const {data:sd,error:se}=await cloudClient.auth.getSession();const token=sd?.session?.access_token;if(se||!token)throw new Error('Cloud session expire ho gaya. Dobara sign in karein.');
+    for(let i=0;i<list.length;i++){
+      const p=list[i];btn.textContent=`Publishing ${i+1}/${list.length}`;status.textContent=`Publishing ${i+1} of ${list.length}: ${p.name}`;
+      try{const res=await fetch('https://discountstore388.vercel.app/api/inventory-publish',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({productId:String(p.id),description:p.description||''})});const data=await res.json().catch(()=>({}));if(!res.ok||!data.ok)throw new Error(data.error||`HTTP ${res.status}`);p.websiteProductId=data.websiteProductId||p.websiteProductId||true;if(!p.description)p.description=makeFreeProductDescription(p);ok++;}
+      catch(e){fail.push(`${p.name}: ${e.message||e}`)}
+    }
+    saveDB();renderProducts();status.textContent=`Complete: ${ok} published/updated, ${fail.length} failed, ${skipped} skipped.`;
+    alert(`Publish All complete.\nSuccessful: ${ok}\nFailed: ${fail.length}\nSkipped (Kg/invalid): ${skipped}${fail.length?'\n\nFirst errors:\n'+fail.slice(0,8).join('\n'):''}`);
+  }catch(e){alert('Publish All nahi ho saka: '+e.message)}
+  finally{btn.disabled=false;btn.textContent='Publish All Inventory'}
+}
 function editProduct(pid){let p=db.products.find(x=>String(x.id)===String(pid));if(!p)return alert('Product not found. Please refresh the inventory and try again.');openProduct(p)}
 function deleteProduct(pid){let p=db.products.find(x=>String(x.id)===String(pid));if(!p)return alert('Product not found. Please refresh the inventory and try again.');let saleCount=db.sales.reduce((n,s)=>n+(s.items||[]).filter(x=>x.productId===pid).length,0),purchaseCount=db.purchases.filter(x=>x.productId===pid).length;let warning='DELETE PRODUCT?\n\nProduct: '+p.name+'\nSKU: '+(p.sku||'-')+'\nCurrent stock: '+(p.stock||0)+'\nPast sale line entries: '+saleCount+'\nPurchase entries: '+purchaseCount+'\n\nWarning: This will remove the product from your active inventory and it will no longer be available for new sales or purchases. Existing bills and purchase history will remain saved. This action cannot be undone.\n\nDo you want to continue?';if(!confirm(warning))return;db.products=db.products.filter(x=>String(x.id)!==String(pid));cart=cart.filter(x=>String(x.productId)!==String(pid));saveDB();alert('Product deleted from active inventory. Existing sales and purchase history have been kept.')}
 let lowStockOnly=false;
 function toggleLowStock(){lowStockOnly=!lowStockOnly;let b=document.getElementById('lowStockToggle');if(b){b.textContent=lowStockOnly?'Show All Products':'Show Low Stock Only';b.classList.toggle('active',lowStockOnly)}renderProducts()}
-function renderProducts(){let q=(document.getElementById('productSearch')?.value||'').toLowerCase(),ps=db.products.filter(p=>(p.name+' '+p.sku+' '+p.category).toLowerCase().includes(q));if(lowStockOnly)ps=ps.filter(p=>Number(p.stock)<=Number(p.low));document.getElementById('productRows').innerHTML=ps.length?ps.map((p,i)=>`<tr><td>${i+1}</td><td>${p.image?`<img src="${p.image}" alt="" style="width:34px;height:34px;object-fit:contain;vertical-align:middle;margin-right:6px;border-radius:5px">`:''}<b>${esc(p.name)}</b><br><small class="muted">${esc(p.category||'')}</small></td><td>${esc(p.sku||'-')}</td><td>${money(p.cp)}</td><td>${money(p.sp)}</td><td>${money(p.sp-p.cp)}</td><td>${pct(p.sp-p.cp,p.cp)}</td><td>${pct(p.sp-p.cp,p.sp)}</td><td><span class="pill ${p.stock<=p.low?'low':''}">${p.stock} ${p.unit||'pcs'}</span></td><td><div class="actions"><button class="small secondary" onclick="editProduct('${p.id}')">Edit</button><button class="small danger" onclick="deleteProduct('${p.id}')">Delete</button></div></td></tr>`).join(''):'<tr><td colspan="10" class="empty">'+(lowStockOnly?'No low-stock products.':'No products found.')+'</td></tr>'}
+function whatsappProductDescription(p){
+  const name=String(p.name||'Product').trim(),n=name.toLowerCase(),cat=String(p.category||'').toLowerCase();
+  let line1=`✨ ${name} is a lovely addition to your collection!`;
+  let line2='🏡 Useful for everyday needs and makes a thoughtful choice for your home.';
+  let line3='🎁 A great option for personal use or gifting.';
+  if(/animal|toy|kids|kid|doll|car toy|blocks/.test(n+' '+cat)){
+    line1=`🦁 Make playtime more fun with ${name}!`;
+    line2='🎨 Encourages creative play and little adventures for kids.';
+    line3='🎁 A fun gift idea for children and little animal lovers.';
+  }else if(/glass|mug|cup|tumbler|jug|bottle/.test(n+' '+cat)){
+    line1=`🥤 Add style to your serving collection with ${name}.`;
+    line2='✨ Great for serving drinks at home and when guests visit.';
+    line3='🏡 A handy choice for everyday use and family gatherings.';
+  }else if(/plate|bowl|tray|dinner|crockery|melamine/.test(n+' '+cat)){
+    line1=`🍽️ Make everyday serving more attractive with ${name}.`;
+    line2='✨ A practical addition to your dining and serving collection.';
+    line3='🏡 Suitable for daily meals and serving guests.';
+  }else if(/hotpot|casserole|thermos|flask/.test(n+' '+cat)){
+    line1=`🍲 Serve in style with ${name}.`;
+    line2='🏡 A useful addition for family meals and get-togethers.';
+    line3='✨ Bring convenience to your everyday kitchen routine.';
+  }else if(/basket|container|organizer|storage|box/.test(n+' '+cat)){
+    line1=`🧺 Keep things tidy with ${name}.`;
+    line2='🏡 A handy choice for organizing everyday household items.';
+    line3='✨ Make better use of your home storage space.';
+  }else if(/hanger/.test(n+' '+cat)){
+    line1=`👕 Organize your wardrobe with ${name}.`;
+    line2='✨ A handy everyday solution for keeping clothes in order.';
+    line3='🏡 A useful addition to your home organization essentials.';
+  }else if(/steel|stainless|kitchen|cookware|utensil/.test(n+' '+cat)){
+    line1=`🍳 Make your kitchen routine easier with ${name}.`;
+    line2='🏡 A practical addition to your everyday kitchen essentials.';
+    line3='✨ Useful for daily home needs and kitchen organization.';
+  }
+  const saved=String(p.description||'').trim();
+  if(saved){const clean=saved.replace(/\s+/g,' ').replace(/\.$/,'');line2=`✨ ${clean}`;}
+  return [line1,line2,line3].join('\n');
+}
+function productShareText(p){return `*${p.name}*\n💰 Price: Rs. ${Number(p.sp||0).toLocaleString('en-PK')}\n\n${whatsappProductDescription(p)}\n\n📲 *For More Details WhatsApp 0324-0501456*\n*Discount Store 388*`}
+function openWhatsAppShare(text){const url='https://wa.me/?text='+encodeURIComponent(text);const w=window.open(url,'_blank','noopener,noreferrer');if(!w)location.href=url}
+async function shareInventoryProduct(pid){const p=db.products.find(x=>String(x.id)===String(pid));if(!p)return alert('Product not found.');const text=productShareText(p);try{if(navigator.share){if(p.image&&p.image.startsWith('data:image/')){const res=await fetch(p.image),blob=await res.blob(),file=new File([blob],(p.sku||'product')+'.jpg',{type:blob.type||'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:p.name,text,files:[file]});return}}await navigator.share({title:p.name,text});return}}catch(e){if(e&&e.name==='AbortError')return}openWhatsAppShare(text)}
+async function shareInventoryProductInstagram(pid){
+  const p=db.products.find(x=>String(x.id)===String(pid));
+  if(!p)return alert('Product not found.');
+  if(!p.image)return alert('Instagram par product share karne ke liye pehle is product ki picture upload karein.');
+  const caption=productShareText(p); // Same complete caption used for WhatsApp: name, price, 3-line description and contact.
+  let captionCopied=false;
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(caption);captionCopied=true;}}catch(_){}
+  try{
+    let blob;
+    if(String(p.image).startsWith('data:image/')){const response=await fetch(p.image);blob=await response.blob();}
+    else {const response=await fetch(p.image,{mode:'cors'});if(!response.ok)throw new Error('Image unavailable');blob=await response.blob();}
+    const mime=blob.type||'image/jpeg';
+    const ext=mime.includes('png')?'png':(mime.includes('webp')?'webp':'jpg');
+    const file=new File([blob],(p.sku||'discount-store-product')+'.'+ext,{type:mime});
+    if(!navigator.share||!navigator.canShare||!navigator.canShare({files:[file]})){
+      return alert((captionCopied?'Product caption copy ho gaya hai. ':'Caption clipboard mein copy nahi ho saka. ')+'Is browser mein Instagram image sharing supported nahi. Picture save karke Instagram mein post karein; caption field mein paste karein.');
+    }
+    await navigator.share({title:p.name,text:caption,files:[file]});
+    if(captionCopied)alert('Product picture share menu mein bhej di gayi hai. Instagram caption mein agar description khud na aaye to Paste karein. Caption clipboard mein ready hai.');
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    alert((captionCopied?'Product caption copy ho gaya hai. ':'')+'Instagram share open nahi ho saka. Picture save karke Instagram par post karein aur caption field mein paste karein.');
+  }
+}
+async function shareAllInventoryProducts(){const q=(document.getElementById('productSearch')?.value||'').trim().toLowerCase();let list=db.products.filter(p=>(p.name+' '+p.sku+' '+p.category).toLowerCase().includes(q));if(lowStockOnly)list=list.filter(p=>Number(p.stock)<=Number(p.low));if(!list.length)return alert('Share karne ke liye koi product nahi mila.');const lines=list.map((p,i)=>`${i+1}. *${p.name}*\n   💰 Rs. ${Number(p.sp||0).toLocaleString('en-PK')}\n   ${whatsappProductDescription(p).replace(/\n/g,' ')}`).join('\n\n');const message=`*DISCOUNT STORE 388*\n✨ Products & Prices ✨\n\n${lines}\n\n📲 *For More Details WhatsApp 0324-0501456*`;if(message.length>60000)return alert(`Aapke ${list.length} products ka message WhatsApp limit se bara hai. Search box mein category/name likh kar products ko chhote groups mein share karein.`);try{if(navigator.share){await navigator.share({title:'Discount Store Products',text:message});return}}catch(e){if(e&&e.name==='AbortError')return}openWhatsAppShare(message)}
+function renderProducts(){let q=(document.getElementById('productSearch')?.value||'').toLowerCase(),ps=db.products.filter(p=>(p.name+' '+p.sku+' '+p.category).toLowerCase().includes(q));if(lowStockOnly)ps=ps.filter(p=>Number(p.stock)<=Number(p.low));document.getElementById('productRows').innerHTML=ps.length?ps.map((p,i)=>`<tr><td>${i+1}</td><td>${p.image?`<img src="${p.image}" alt="" style="width:34px;height:34px;object-fit:contain;vertical-align:middle;margin-right:6px;border-radius:5px">`:''}<b>${esc(p.name)}</b><br><small class="muted">${esc(p.category||'')}</small></td><td>${esc(p.sku||'-')}</td><td>${money(p.cp)}</td><td>${money(p.sp)}</td><td>${money(p.sp-p.cp)}</td><td>${pct(p.sp-p.cp,p.cp)}</td><td>${pct(p.sp-p.cp,p.sp)}</td><td><span class="pill ${p.stock<=p.low?'low':''}">${p.stock} ${p.unit||'pcs'}</span></td><td>${p.websiteProductId?'<span class="pill">Published</span>':'<span class="muted">Not published</span>'}</td><td><div class="actions"><button class="small" onclick="publishProduct('${p.id}')">${p.websiteProductId?'Update Website':'Publish to Website'}</button><button class="small secondary" onclick="shareInventoryProduct('${p.id}')">Share WhatsApp</button><button class="small secondary" onclick="shareInventoryProductInstagram('${p.id}')">Share Instagram</button><button class="small secondary" onclick="editProduct('${p.id}')">Edit</button><button class="small danger" onclick="deleteProduct('${p.id}')">Delete</button></div></td></tr>`).join(''):'<tr><td colspan="11" class="empty">'+(lowStockOnly?'No low-stock products.':'No products found.')+'</td></tr>'}
 function refreshSelects(){let opts=db.products.map(p=>`<option value="${p.id}">${esc(p.name)} | SKU: ${esc(p.sku||'-')} | ${esc(p.category||'Other')} | Stock: ${p.stock}</option>`).join('');let purchase=document.getElementById('purchaseProduct'),sale=document.getElementById('saleProduct');if(purchase){purchase.innerHTML=opts||'<option value="">Add products first</option>';purchase.classList.add('lookup-select')}if(sale){sale.innerHTML=opts||'<option value="">Add products first</option>';sale.classList.add('lookup-select')}let dl=document.getElementById('productSuggestions');if(dl)dl.innerHTML=db.products.filter(p=>p.sku).map(p=>`<option value="${esc(p.sku)}" label="${esc(p.name)} | ${esc(p.category||'Other')} | Stock: ${p.stock}"></option>`).join('')+db.products.map(p=>`<option value="${esc(p.name)}" label="SKU: ${esc(p.sku||'-')} | ${esc(p.category||'Other')} | Stock: ${p.stock}"></option>`).join('')+[...new Set(db.products.map(p=>(p.category||'Other').trim()).filter(Boolean))].map(c=>`<option value="${esc(c)}" label="Category: ${esc(c)}"></option>`).join('');renderSaleProductDetails()}
 function lookupProduct(input,selectId){let q=input.value.trim().toLowerCase(),select=document.getElementById(selectId);if(!q){select.value='';return}let p=db.products.find(x=>x.name.toLowerCase()===q||String(x.sku||'').toLowerCase()===q);if(!p)p=db.products.find(x=>x.name.toLowerCase().startsWith(q)||String(x.sku||'').toLowerCase().startsWith(q));if(!p)p=db.products.find(x=>x.name.toLowerCase().includes(q)||String(x.sku||'').toLowerCase().includes(q));if(p){select.value=p.id;if(selectId==='purchaseProduct'){let u=document.getElementById('purchaseUnitLabel');if(u)u.textContent=p.unit||'pcs';}}}
 function searchSaleProducts(input){let q=input.value.trim().toLowerCase(),select=document.getElementById('saleProduct');let matches=!q?db.products.slice():db.products.filter(p=>[p.name,p.sku,p.category].some(v=>String(v||'').toLowerCase().includes(q)));matches.sort((a,b)=>{let ae=[a.name,a.sku].some(v=>String(v||'').toLowerCase()===q),be=[b.name,b.sku].some(v=>String(v||'').toLowerCase()===q);return Number(be)-Number(ae)});select.innerHTML=matches.length?matches.map(p=>`<option value="${p.id}">${esc(p.name)} | SKU: ${esc(p.sku||'-')} | Category: ${esc(p.category||'Other')} | CP: ${money(p.cp)}/${p.unit||'pcs'} | SP: ${money(p.sp)}/${p.unit||'pcs'} | Stock: ${p.stock} ${p.unit||'pcs'}</option>`).join(''):'<option value="">No matching product found</option>';if(matches.length)select.value=matches[0].id;renderSaleProductDetails()}
